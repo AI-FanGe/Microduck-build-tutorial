@@ -10,6 +10,7 @@
 
 import numpy as np
 from copy import deepcopy
+from dataclasses import fields
 
 from mjlab.envs import ManagerBasedRlEnvCfg
 from mjlab.envs.mdp.actions import JointPositionActionCfg
@@ -69,7 +70,7 @@ from mjlab_microduck.tasks.mdp import (
     feet_distance_penalty,
     penalize_stepping_while_standing,
     stepping_curriculum,
-    UniformVelocityCommandWithRotation,
+    UniformVelocityCommandWithRotationCfg,
     action_target_limits_l2,
     mounted_body_ang_vel,
     mounted_body_projected_gravity,
@@ -326,8 +327,11 @@ def make_microduck_velocity_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     )
 
     #---------------------------- Commands --------------------------
-    command = cfg.commands["twist"]
-    command.build = lambda env, _cmd=command: UniformVelocityCommandWithRotation(_cmd, env)
+    # Swap in the subclass config instead of patching `build` onto the instance: the train script
+    # rebuilds the config with tyro, which only keeps dataclass fields.
+    twist = cfg.commands["twist"]
+    command = UniformVelocityCommandWithRotationCfg(**{f.name: getattr(twist, f.name) for f in fields(twist)})
+    cfg.commands["twist"] = command
     command.viz.z_offset = 0.5
 
     command.rel_standing_envs = 0.1
